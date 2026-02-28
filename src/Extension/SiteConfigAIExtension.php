@@ -3,6 +3,7 @@
 namespace Hudhaifas\AI\Extension;
 
 use Hudhaifas\AI\Model\AIChatModel;
+use Hudhaifas\AI\Model\AIEmbeddingModel;
 use SilverStripe\Forms\DropdownField;
 use SilverStripe\Forms\FieldList;
 use SilverStripe\ORM\DataExtension;
@@ -18,6 +19,7 @@ class SiteConfigAIExtension extends DataExtension {
     private static $has_one = [
         'DefaultFreeAIModel' => AIChatModel::class,
         'DefaultPaidAIModel' => AIChatModel::class,
+        'DefaultEmbeddingModel' => AIEmbeddingModel::class,
     ];
 
     public function updateCMSFields(FieldList $fields): void {
@@ -33,6 +35,12 @@ class SiteConfigAIExtension extends DataExtension {
                 'Default Paid Tier Model',
                 AIChatModel::get()->filter(['Active' => true])->map('ID', 'Title')
             )->setDescription('Model used when member has purchased credits')->setEmptyString('-- Select Model --'),
+
+            DropdownField::create(
+                'DefaultEmbeddingModelID',
+                'Default Embedding Model',
+                AIEmbeddingModel::get()->filter(['Active' => true])->map('ID', 'Title')
+            )->setDescription('Model used for vector indexing')->setEmptyString('-- Select Model --'),
         ]);
     }
 }

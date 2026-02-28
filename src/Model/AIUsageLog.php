@@ -18,7 +18,7 @@ class AIUsageLog extends DataObject {
     private static $db = [
         'IdempotencyKey' => 'Varchar(255)',
         'Model' => 'Varchar(50)',
-        'RequestType' => 'Enum("agent,content,search","agent")',
+        'RequestType' => 'Enum("agent,content,index,search,similar","agent")',
         'PromptTokens' => 'Int',
         'CompletionTokens' => 'Int',
         'TotalTokens' => 'Int',
@@ -119,7 +119,7 @@ class AIUsageLog extends DataObject {
      * Create and write a usage log record, returning the usage array for AgentResponse.
      */
     public static function record(
-        Member     $member,
+        ?Member    $member,
         AIModel    $model,
         DataObject $contextEntity,
         ?Usage     $usageObj,
@@ -142,7 +142,7 @@ class AIUsageLog extends DataObject {
         $log->Model = $model->Name;
         $log->AIModelID = $model->ID;
         $log->RequestType = $requestType;
-        $log->MemberID = $member->ID;
+        $log->MemberID = $member?->ID ?? 0;
         $log->EntityID = $contextEntity->ID;
         $log->EntityClass = $contextEntity->ClassName;
         $log->PromptTokens = $usage['prompt_tokens'];

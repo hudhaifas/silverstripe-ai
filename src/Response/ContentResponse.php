@@ -10,8 +10,17 @@ use NeuronAI\Workflow\Interrupt\WorkflowInterrupt;
  * with the generated content for user review.
  */
 class ContentResponse {
+    /**
+     * @var bool Whether the workflow completed successfully
+     */
     public readonly bool $done;
+    /**
+     * @var string|null HITL resume token for workflow continuation
+     */
     public readonly ?string $resumeToken;
+    /**
+     * @var string|null AI-generated content pending user review
+     */
     public readonly ?string $content;
 
     public function __construct(

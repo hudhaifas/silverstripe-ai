@@ -6,3 +6,4 @@ SilverStripe\Control\Director:
   rules:
     'api/ai/agent//$Action': 'Hudhaifas\AI\Controller\AgentController'
     'api/ai/content//$Action/$ID/$Name': 'Hudhaifas\AI\Controller\ContentController'
+    'api/ai/vector//$Action': 'Hudhaifas\AI\Controller\VectorStoreController'

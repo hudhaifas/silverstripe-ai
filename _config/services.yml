@@ -17,3 +17,14 @@ SilverStripe\Core\Injector\Injector:
 
   NeuronAI\Workflow\Persistence\PersistenceInterface:
     class: Hudhaifas\AI\Workflow\SilverStripeCachePersistence
+
+  # Default vector store: FileVectorStore under silverstripe-cache/rag/.
+  # To use a different backend (OpenSearch, Pinecone, Redis, etc.),
+  # implement VectorStoreInterface with $storeName as first constructor arg,
+  # then override this binding in your app YAML:
+  #   NeuronAI\RAG\VectorStore\VectorStoreInterface:
+  #     class: MyApp\RAG\OpenSearchVectorStore
+  #     type: prototype
+  NeuronAI\RAG\VectorStore\VectorStoreInterface:
+    class: Hudhaifas\AI\RAG\SilverStripeCacheVectorStore
+    type: prototype
