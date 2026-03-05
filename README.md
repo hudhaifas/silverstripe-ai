@@ -14,10 +14,10 @@ composer require hudhaifas/silverstripe-ai
 - **Agent Widget** — a chat sidebar that knows which DataObject the user is viewing, can call tools to read or
   write data, and asks for confirmation before making changes
 - **Content Widget** — generate AI content for any DataObject field with mandatory user review before saving
-- **REST API** — endpoints under `/api/ai/agent` and `/api/ai/content`
+- **Vector Search** — semantic search, related items, and duplicate detection via embeddings
+- **REST API** — endpoints under `/api/ai/agent`, `/api/ai/content`, and `/api/ai/vector`
 - **Human-in-the-Loop (HITL)** — write tools and content generation pause for user approval
-- **Zero-dependency storage** — conversation history and workflow state use SilverStripe's built-in cache; swap to
-  Redis with one YAML line
+- **Zero-dependency storage** — conversation history, workflow state, and vector stores use SilverStripe's built-in cache; swap to Redis with one YAML line
 - **Multi-provider** — OpenAI and Anthropic (with prompt caching for up to 90% cost reduction)
 - **Credit system** — free monthly credits + purchasable credits per member, with automatic model tier selection
 - **Usage logging** — every request logged with token counts, cost, and cache metrics
@@ -72,6 +72,36 @@ Browser → POST /api/ai/content/generate
        PersistContentNode → entity.saveContent()
                                    ↓
                       YourContentExtension (save logic)
+```
+
+### Vector Search
+
+```
+// Indexing (automatic on write)
+DataObject->write()
+     ↓
+ContentExtension::onAfterWrite()
+     ↓
+VectorStoreService::index([$object], null)  // null = no member, no logging
+     ↓
+DataObjectRAG::indexDocuments()
+     ↓
+OpenAI Embeddings API → vector
+     ↓
+FileVectorStore → silverstripe-cache/rag/{storeName}.store
+
+// Searching (user-initiated or template)
+$object->getSimilarItems()
+     ↓
+VectorStoreService::findSimilar($object, $member)
+     ↓
+DataObjectRAG::search()
+     ↓
+OpenAI Embeddings API → query vector
+     ↓
+FileVectorStore::similaritySearch() → top K results
+     ↓
+Filter by canView() → hydrate to DataObjects → ArrayList
 ```
 
 ---
@@ -600,6 +630,216 @@ Manage per-member usage, free/purchased credits, and model overrides.
 When using an Anthropic model, the static part of your system prompt (`getStaticInstructions()`) is automatically
 cached. On repeated requests within 5 minutes, cache hits cost ~90% less than regular input tokens. No
 configuration needed.
+
+---
+
+## Vector Search & RAG
+
+The module provides semantic search and duplicate detection via vector embeddings. Any DataObject can be indexed into a vector store and searched by meaning, not just keywords.
+
+### Quick Start
+
+**1. Extend `ContentExtension` and implement `getVectorStoreName()`:**
+
+```php
+class ProductContentExtension extends ContentExtension
+{
+    // ... existing content generation methods ...
+    
+    public function getVectorStoreName(): string
+    {
+        return 'products'; // all products go into the 'products' store
+    }
+}
+```
+
+**2. Index your data:**
+
+```bash
+vendor/bin/sake dev/tasks/VectorIndexTask class=Product
+```
+
+**3. Use the features:**
+
+```php
+// In a template or controller
+$product->getSimilarItems();           // Related products
+$product->getPossibleDuplicates();     // Duplicate detection (score >= 0.95)
+$product->getSimilarItems(0.80);       // Custom threshold
+```
+
+---
+
+### Features
+
+**1. Related Items** - `getSimilarItems(?float $threshold = null)`
+
+Returns an `ArrayList` of semantically similar DataObjects. Each has a `SimilarityScore` property (0.0-1.0).
+
+```php
+// In a template
+<% loop $SimilarItems %>
+    <a href="$Link">$Title</a> (similarity: $SimilarityScore)
+<% end_loop %>
+
+// In PHP
+$similar = $product->getSimilarItems();
+foreach ($similar as $item) {
+    echo "{$item->Title} - score: {$item->SimilarityScore}\n";
+}
+```
+
+**2. Duplicate Detection** - `getPossibleDuplicates(float $threshold = 0.95)`
+
+Finds records that are likely duplicates (very high semantic similarity). Useful in `onBeforeWrite()` or CMS validators.
+
+```php
+public function onBeforeWrite()
+{
+    parent::onBeforeWrite();
+    
+    if (!$this->ID) { // new record
+        $duplicates = $this->getPossibleDuplicates();
+        if ($duplicates->count() > 0) {
+            throw new ValidationException(
+                "Possible duplicate found: {$duplicates->first()->Title}"
+            );
+        }
+    }
+}
+```
+
+**3. Semantic Search Tool for Agents**
+
+Agents can use `SemanticSearchTool` to retrieve context before answering:
+
+```php
+protected function tools(): array
+{
+    return [
+        new SemanticSearchTool('products'),
+        // ... other tools
+    ];
+}
+```
+
+The LLM calls this when exact keyword search fails or when the user asks vague questions.
+
+---
+
+### Configuration
+
+**Vector store path and topK:**
+
+```yaml
+Hudhaifas\AI\RAG\SilverStripeCacheVectorStore:
+  path: 'silverstripe-cache/rag'  # where .store files are saved
+  top_k: 5                         # max results per search
+```
+
+**Embedding model:**
+
+Go to Settings → AI in the CMS and configure the default embedding model (e.g. `text-embedding-3-small`).
+
+**Auto-indexing on write:**
+
+By default, `ContentExtension` auto-indexes when `Content` or `Title` fields change. Override `onAfterWrite()` to customize:
+
+```php
+public function onAfterWrite(): void
+{
+    if ($this->owner->isChanged('Description') || $this->owner->isChanged('Tags')) {
+        $this->indexSelf();
+    }
+}
+```
+
+**Disable auto-indexing:**
+
+```php
+public function vectorStoreEnabled(): bool
+{
+    return $this->owner->isPublished(); // only index published records
+}
+```
+
+---
+
+### REST API Endpoints
+
+| Endpoint                    | Method | Description                                |
+|-----------------------------|--------|--------------------------------------------|
+| `/api/ai/vector/search`     | POST   | Semantic search in a named store           |
+| `/api/ai/vector/similar`    | POST   | Find similar items to a DataObject         |
+| `/api/ai/vector/store`      | POST   | Index DataObjects into their vector store  |
+
+**Search:**
+
+```http
+POST /api/ai/vector/search
+Content-Type: application/json
+
+{
+  "entity_class": "MyApp\\Model\\Product",
+  "query": "eco-friendly sustainable materials"
+}
+```
+
+**Find similar:**
+
+```http
+POST /api/ai/vector/similar
+Content-Type: application/json
+
+{
+  "entity_class": "MyApp\\Model\\Product",
+  "entity_id": 123
+}
+```
+
+**Index:**
+
+```http
+POST /api/ai/vector/store
+Content-Type: application/json
+
+{
+  "entity_class": "MyApp\\Model\\Product",
+  "entity_ids": [1, 2, 3, 4, 5]
+}
+```
+
+---
+
+### Swapping Vector Store Backend
+
+Default: `FileVectorStore` under `silverstripe-cache/rag/`. To use OpenSearch, Pinecone, or Redis:
+
+**1. Implement `VectorStoreInterface`:**
+
+```php
+use NeuronAI\RAG\VectorStore\VectorStoreInterface;
+
+class OpenSearchVectorStore implements VectorStoreInterface
+{
+    public function __construct(string $storeName) {
+        // connect to OpenSearch with $storeName as index name
+    }
+    
+    // implement addDocument, addDocuments, similaritySearch, deleteBySource
+}
+```
+
+**2. Bind it in YAML:**
+
+```yaml
+SilverStripe\Core\Injector\Injector:
+  NeuronAI\RAG\VectorStore\VectorStoreInterface:
+    class: MyApp\RAG\OpenSearchVectorStore
+    type: prototype
+```
+
+No code changes needed - the module uses the Injector binding everywhere.
 
 ---
 
