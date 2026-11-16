@@ -27,8 +27,8 @@
     "source": "https://github.com/hudhaifas/silverstripe-ai"
   },
   "require": {
-    "php": ">=8.1",
-    "silverstripe/framework": "^5.0",
+    "php": "^8.3",
+    "silverstripe/framework": "^6",
     "neuron-core/neuron-ai": "^3.0"
   },
   "suggest": {

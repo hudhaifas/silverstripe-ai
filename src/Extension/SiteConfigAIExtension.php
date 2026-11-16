@@ -2,10 +2,10 @@
 
 namespace Hudhaifas\AI\Extension;
 
+use SilverStripe\Core\Extension;
 use Hudhaifas\AI\Model\AIChatModel;
 use SilverStripe\Forms\DropdownField;
 use SilverStripe\Forms\FieldList;
-use SilverStripe\ORM\DataExtension;
 
 /**
  * SiteConfigAIExtension
@@ -14,7 +14,7 @@ use SilverStripe\ORM\DataExtension;
  * Used by MemberAIExtension::getModelAndCalculateCost() to resolve
  * the free and paid tier models.
  */
-class SiteConfigAIExtension extends DataExtension {
+class SiteConfigAIExtension extends Extension {
     private static $has_one = [
         'DefaultFreeAIModel' => AIChatModel::class,
         'DefaultPaidAIModel' => AIChatModel::class,

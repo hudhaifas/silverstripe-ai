@@ -2,6 +2,7 @@
 
 namespace Hudhaifas\AI\Extension;
 
+use SilverStripe\Core\Validation\ValidationResult;
 use Hudhaifas\AI\Exception\CreditLimitExceededException;
 use Hudhaifas\AI\Exception\LLMServiceUnavailableException;
 use Hudhaifas\AI\Model\AIChatModel;
@@ -18,7 +19,6 @@ use SilverStripe\Forms\LiteralField;
 use SilverStripe\Forms\NumericField;
 use SilverStripe\Forms\ReadonlyField;
 use SilverStripe\ORM\DB;
-use SilverStripe\ORM\ValidationResult;
 use SilverStripe\Security\Permission;
 use SilverStripe\SiteConfig\SiteConfig;
 
@@ -199,7 +199,7 @@ HTML;
         return $data;
     }
 
-    public function validate(ValidationResult $validationResult): void {
+    public function updateValidate(ValidationResult $validationResult): void {
         if ($this->owner->AIPurchasedCredits < 0) {
             $validationResult->addError('Purchased credits cannot be negative');
         }

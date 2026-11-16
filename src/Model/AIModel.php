@@ -2,10 +2,8 @@
 
 namespace Hudhaifas\AI\Model;
 
-use SilverStripe\Forms\CheckboxField;
 use SilverStripe\Forms\DropdownField;
 use SilverStripe\Forms\LiteralField;
-use SilverStripe\Forms\NumericField;
 use SilverStripe\ORM\DataObject;
 use SilverStripe\ORM\DB;
 
@@ -512,7 +510,7 @@ HTML;
      *
      * @return array Map of model names to cost arrays
      */
-    public static function getTokenCostsForModel(string $modelName = null): ?array {
+    public static function getTokenCostsForModel(?string $modelName = null): ?array {
         if ($modelName) {
             $model = self::get()->filter(['Active' => true, 'Name' => $modelName])->first();
             if ($model) {
